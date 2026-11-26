@@ -1,0 +1,1004 @@
+{
+  "status": "planning_contract_not_deployed_not_direct_cloudformation_or_aws_cli_input",
+  "as_of": "2026-10-17",
+  "initial_region": "us-east-1",
+  "collection_interval_seconds": 60,
+  "topics": {
+    "whatsup-capacity": "Owner email: warnings, scaling recommendations, daily report and budget signals.",
+    "whatsup-urgent": "Owner email: incidents and restore/unknown-send actions; optional separately configured on-call channel."
+  },
+  "alarm_delivery": {
+    "states": [
+      "ALARM",
+      "OK"
+    ],
+    "repeat_behavior": "CloudWatch state changes only; daily report summarizes unresolved warnings.",
+    "subscription_confirmation_required": true,
+    "message_data": "Counts, ages, instance/role, observed value, threshold and runbook; never message content, tokens or credentials."
+  },
+  "dimensions_policy": "Resolve placeholders to deployed IDs. Host alarms must match all dimensions emitted by the agent; discover the actual series with ListMetrics before creation. fstype=ext4 is a planned choice, not a guaranteed existing filesystem.",
+  "custom_metric_dimensions": {
+    "namespace": "Whatsup/Operations",
+    "dimensions": {
+      "Environment": "production"
+    },
+    "rule": "Use the same bounded dimension set for publishers and alarms; append InstanceId for metrics scoped to a particular host. Never add account/user IDs."
+  },
+  "startup_policy": "Confirm notifications and observe real metrics before enabling alarms; allow deliberate startup/warmup and disable capacity-only actions during planned maintenance. Keep missing-data monitoring independent of the monitored host.",
+  "provisional_thresholds": true,
+  "sources": {
+    "native_ec2": "AWS/EC2 metrics; 1-minute CPU requires detailed monitoring; credit metrics remain 5-minute.",
+    "native_rds": "AWS/RDS metrics; normalized ratios need configured capacity/collector.",
+    "agent_config_supplied": "Example agent configuration is in this directory; install/configure it during deployment.",
+    "planned_exporter": "Not implemented by these files. Requires host/fleet/backup publishers or external probe. Existing API metrics are tenant-scoped, not a fleet endpoint."
+  },
+  "derived_metrics": {
+    "DbConnectionUsedPercent": "100 * DatabaseConnections / actual SHOW max_connections; refresh configured capacity after instance/parameter changes.",
+    "DbMemoryFreePercent": "100 * FreeableMemory / selected RDS class RAM bytes.",
+    "DbStorageFreePercent": "100 * FreeStorageSpace / current DescribeDBInstances.AllocatedStorage bytes; refresh after automatic growth.",
+    "AccountCapacityUsedPercent": "100 * active linked accounts / configured global account limit.",
+    "CoordinatedBackupAgeSeconds": "Age of the latest completed S3 backup manifest, checked from an external scheduled probe; partial objects never count."
+  },
+  "alarms": [
+    {
+      "name": "app-cpu-capacity",
+      "namespace": "AWS/EC2",
+      "metric": "CPUUtilization",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 65,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "native_ec2",
+      "operator_action": "Inspect process CPU and queues. For sustained burst-credit use, consider an M-family instance rather than relying on CPU credits."
+    },
+    {
+      "name": "app-cpu-urgent",
+      "namespace": "AWS/EC2",
+      "metric": "CPUUtilization",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 85,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "native_ec2",
+      "operator_action": "Inspect process CPU and queues. For sustained burst-credit use, consider an M-family instance rather than relying on CPU credits."
+    },
+    {
+      "name": "app-memory-capacity",
+      "namespace": "CWAgent",
+      "metric": "mem_available_percent",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 25,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check leaks, sync bursts and container RSS; if sustained, resize this host before adding accounts."
+    },
+    {
+      "name": "app-memory-urgent",
+      "namespace": "CWAgent",
+      "metric": "mem_available_percent",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 10,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check leaks, sync bursts and container RSS; if sustained, resize this host before adding accounts."
+    },
+    {
+      "name": "app-telemetry-missing",
+      "namespace": "CWAgent",
+      "metric": "mem_available_percent",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Restore agent, IAM or host connectivity. Impossible negative threshold with missing-data=breaching detects absent samples, not memory pressure."
+    },
+    {
+      "name": "app-instance-status",
+      "namespace": "AWS/EC2",
+      "metric": "StatusCheckFailed",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Maximum",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 2,
+      "datapoints_to_alarm": 2,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "native_ec2",
+      "operator_action": "Investigate EC2 host/system status. Do not launch a second worker against an account disk without fencing and shutdown."
+    },
+    {
+      "name": "app-root-disk-capacity",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>",
+        "path": "/",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 70,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check retention and growth; expand EBS then the filesystem. Disk pressure alone does not require another VM."
+    },
+    {
+      "name": "app-root-disk-urgent",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>",
+        "path": "/",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 85,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check retention and growth; expand EBS then the filesystem. Disk pressure alone does not require another VM."
+    },
+    {
+      "name": "app-cpu-credit-low",
+      "namespace": "AWS/EC2",
+      "metric": "CPUCreditBalance",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Minimum",
+      "comparison": "LessThanThreshold",
+      "threshold": 60,
+      "period_seconds": 300,
+      "evaluation_periods": 3,
+      "datapoints_to_alarm": 3,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "native_ec2",
+      "operator_action": "Advisory after startup grace: inspect credit trend and sustained CPU. A newly started burstable instance is not automatically undersized."
+    },
+    {
+      "name": "app-cpu-credits-charged",
+      "namespace": "AWS/EC2",
+      "metric": "CPUSurplusCreditsCharged",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>"
+      },
+      "statistic": "Sum",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 0,
+      "period_seconds": 300,
+      "evaluation_periods": 1,
+      "datapoints_to_alarm": 1,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "native_ec2",
+      "operator_action": "Check Unlimited-mode charges. Compare a fixed-performance M-family instance if charges recur."
+    },
+    {
+      "name": "worker-cpu-capacity",
+      "namespace": "AWS/EC2",
+      "metric": "CPUUtilization",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 65,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "native_ec2",
+      "operator_action": "Inspect process CPU and queues. For sustained burst-credit use, consider an M-family instance rather than relying on CPU credits."
+    },
+    {
+      "name": "worker-cpu-urgent",
+      "namespace": "AWS/EC2",
+      "metric": "CPUUtilization",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 85,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "native_ec2",
+      "operator_action": "Inspect process CPU and queues. For sustained burst-credit use, consider an M-family instance rather than relying on CPU credits."
+    },
+    {
+      "name": "worker-memory-capacity",
+      "namespace": "CWAgent",
+      "metric": "mem_available_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 25,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check leaks, sync bursts and container RSS; if sustained, resize this host before adding accounts."
+    },
+    {
+      "name": "worker-memory-urgent",
+      "namespace": "CWAgent",
+      "metric": "mem_available_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 10,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check leaks, sync bursts and container RSS; if sustained, resize this host before adding accounts."
+    },
+    {
+      "name": "worker-telemetry-missing",
+      "namespace": "CWAgent",
+      "metric": "mem_available_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Restore agent, IAM or host connectivity. Impossible negative threshold with missing-data=breaching detects absent samples, not memory pressure."
+    },
+    {
+      "name": "worker-instance-status",
+      "namespace": "AWS/EC2",
+      "metric": "StatusCheckFailed",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Maximum",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 2,
+      "datapoints_to_alarm": 2,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "native_ec2",
+      "operator_action": "Investigate EC2 host/system status. Do not launch a second worker against an account disk without fencing and shutdown."
+    },
+    {
+      "name": "worker-root-disk-capacity",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>",
+        "path": "/",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 70,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check retention and growth; expand EBS then the filesystem. Disk pressure alone does not require another VM."
+    },
+    {
+      "name": "worker-root-disk-urgent",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>",
+        "path": "/",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 85,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check retention and growth; expand EBS then the filesystem. Disk pressure alone does not require another VM."
+    },
+    {
+      "name": "worker-srv-whatsup-protocol-disk-capacity",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>",
+        "path": "/srv/whatsup/protocol",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 70,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check retention and growth; expand EBS then the filesystem. Disk pressure alone does not require another VM."
+    },
+    {
+      "name": "worker-srv-whatsup-protocol-disk-urgent",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>",
+        "path": "/srv/whatsup/protocol",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 85,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Check retention and growth; expand EBS then the filesystem. Disk pressure alone does not require another VM."
+    },
+    {
+      "name": "worker-cpu-credit-low",
+      "namespace": "AWS/EC2",
+      "metric": "CPUCreditBalance",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Minimum",
+      "comparison": "LessThanThreshold",
+      "threshold": 60,
+      "period_seconds": 300,
+      "evaluation_periods": 3,
+      "datapoints_to_alarm": 3,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "native_ec2",
+      "operator_action": "Advisory after startup grace: inspect credit trend and sustained CPU. A newly started burstable instance is not automatically undersized."
+    },
+    {
+      "name": "worker-cpu-credits-charged",
+      "namespace": "AWS/EC2",
+      "metric": "CPUSurplusCreditsCharged",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Sum",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 0,
+      "period_seconds": 300,
+      "evaluation_periods": 1,
+      "datapoints_to_alarm": 1,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "native_ec2",
+      "operator_action": "Check Unlimited-mode charges. Compare a fixed-performance M-family instance if charges recur."
+    },
+    {
+      "name": "database-cpu-capacity",
+      "namespace": "AWS/RDS",
+      "metric": "CPUUtilization",
+      "scope": "database",
+      "dimensions": {
+        "DBInstanceIdentifier": "<rds_instance_identifier>"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 65,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "native_rds",
+      "operator_action": "Inspect slow queries/indexes and polling before resizing RDS."
+    },
+    {
+      "name": "database-cpu-urgent",
+      "namespace": "AWS/RDS",
+      "metric": "CPUUtilization",
+      "scope": "database",
+      "dimensions": {
+        "DBInstanceIdentifier": "<rds_instance_identifier>"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 85,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "native_rds",
+      "operator_action": "Inspect slow queries/indexes and polling before resizing RDS."
+    },
+    {
+      "name": "database-connections-capacity",
+      "namespace": "Whatsup/Operations",
+      "metric": "DbConnectionUsedPercent",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 70,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "planned_exporter",
+      "operator_action": "Check account advisory sessions and pools; adding workers can worsen this. Re-read SHOW max_connections after a database resize."
+    },
+    {
+      "name": "database-connections-urgent",
+      "namespace": "Whatsup/Operations",
+      "metric": "DbConnectionUsedPercent",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 85,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Check account advisory sessions and pools; adding workers can worsen this. Re-read SHOW max_connections after a database resize."
+    },
+    {
+      "name": "database-memory-capacity",
+      "namespace": "Whatsup/Operations",
+      "metric": "DbMemoryFreePercent",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 20,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "planned_exporter",
+      "operator_action": "Inspect sessions, cache and query memory; resize RDS if persistent."
+    },
+    {
+      "name": "database-memory-urgent",
+      "namespace": "Whatsup/Operations",
+      "metric": "DbMemoryFreePercent",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 10,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Inspect sessions, cache and query memory; resize RDS if persistent."
+    },
+    {
+      "name": "database-storage-capacity",
+      "namespace": "Whatsup/Operations",
+      "metric": "DbStorageFreePercent",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 25,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "planned_exporter",
+      "operator_action": "Check storage autoscaling and its configured ceiling. Increase ceiling deliberately if warranted; RDS storage does not automatically shrink."
+    },
+    {
+      "name": "database-storage-urgent",
+      "namespace": "Whatsup/Operations",
+      "metric": "DbStorageFreePercent",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 15,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Check storage autoscaling and its configured ceiling. Increase ceiling deliberately if warranted; RDS storage does not automatically shrink."
+    },
+    {
+      "name": "worker-heartbeat",
+      "namespace": "Whatsup/Operations",
+      "metric": "WorkerHeartbeatAgeSeconds",
+      "scope": "worker",
+      "dimensions": {
+        "Environment": "production",
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 30,
+      "period_seconds": 60,
+      "evaluation_periods": 2,
+      "datapoints_to_alarm": 2,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Investigate worker or database reachability; preserve ownership and unknown-send semantics."
+    },
+    {
+      "name": "oldest-job",
+      "namespace": "Whatsup/Operations",
+      "metric": "OldestPendingJobAgeSeconds",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 120,
+      "period_seconds": 60,
+      "evaluation_periods": 10,
+      "datapoints_to_alarm": 10,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "planned_exporter",
+      "operator_action": "Check connected accounts and upstream availability first. Scale the worker only when backlog coincides with resource saturation."
+    },
+    {
+      "name": "oldest-queued-send",
+      "namespace": "Whatsup/Operations",
+      "metric": "OldestQueuedSendAgeSeconds",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 300,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Check connectivity/grants and worker health. Do not replace an uncertain send."
+    },
+    {
+      "name": "unknown-send",
+      "namespace": "Whatsup/Operations",
+      "metric": "UnknownSendCount",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 2,
+      "datapoints_to_alarm": 2,
+      "missing_data": "notBreaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Reconcile receipts/status. Never resend automatically or use a replacement key."
+    },
+    {
+      "name": "account-capacity",
+      "namespace": "Whatsup/Operations",
+      "metric": "AccountCapacityUsedPercent",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanOrEqualToThreshold",
+      "threshold": 80,
+      "period_seconds": 60,
+      "evaluation_periods": 15,
+      "datapoints_to_alarm": 15,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "planned_exporter",
+      "operator_action": "Review memory/account, pool headroom and backlog before changing ACTIVE_ACCOUNT_LIMIT. Initial configured limit stays 20."
+    },
+    {
+      "name": "backup-stale",
+      "namespace": "Whatsup/Operations",
+      "metric": "CoordinatedBackupAgeSeconds",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 108000,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Check coordinated backup, completed S3 manifest and recovery key custody."
+    },
+    {
+      "name": "daily-capacity-report-missing",
+      "namespace": "Whatsup/Operations",
+      "metric": "CapacityReportAgeSeconds",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "GreaterThanThreshold",
+      "threshold": 108000,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Restore scheduled report and independently check notification delivery."
+    },
+    {
+      "name": "app-public-health",
+      "namespace": "Whatsup/Operations",
+      "metric": "PublicApiReady",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 1,
+      "period_seconds": 60,
+      "evaluation_periods": 2,
+      "datapoints_to_alarm": 2,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Investigate public HTTPS, DNS, Caddy, app/auth service and database; a successful EC2 status check is insufficient."
+    },
+    {
+      "name": "auth-public-health",
+      "namespace": "Whatsup/Operations",
+      "metric": "PublicOidcDiscoveryHealthy",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 1,
+      "period_seconds": 60,
+      "evaluation_periods": 2,
+      "datapoints_to_alarm": 2,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Investigate public HTTPS, DNS, Caddy, app/auth service and database; a successful EC2 status check is insufficient."
+    },
+    {
+      "name": "tls-expiring",
+      "namespace": "Whatsup/Operations",
+      "metric": "TlsCertificateDaysRemaining",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Minimum",
+      "comparison": "LessThanThreshold",
+      "threshold": 14,
+      "period_seconds": 300,
+      "evaluation_periods": 12,
+      "datapoints_to_alarm": 12,
+      "missing_data": "notBreaching",
+      "severity": "capacity",
+      "topic": "whatsup-capacity",
+      "availability": "planned_exporter",
+      "operator_action": "Repair certificate renewal/domain routing before expiry."
+    },
+    {
+      "name": "operations-probe-missing",
+      "namespace": "Whatsup/Operations",
+      "metric": "ExternalProbeHeartbeat",
+      "scope": "fleet",
+      "dimensions": {
+        "Environment": "production"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 1,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Check external probe Lambda, EventBridge schedule, permissions and metrics publishing."
+    },
+    {
+      "name": "app-root-disk-telemetry-missing",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "app",
+      "dimensions": {
+        "InstanceId": "<app_instance_id>",
+        "path": "/",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Expected filesystem samples are absent. Check the mount, agent dimensions and volume mapping; do not treat a missing mount as free space."
+    },
+    {
+      "name": "worker-root-disk-telemetry-missing",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>",
+        "path": "/",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Expected filesystem samples are absent. Check the mount, agent dimensions and volume mapping; do not treat a missing mount as free space."
+    },
+    {
+      "name": "worker-srv-whatsup-protocol-disk-telemetry-missing",
+      "namespace": "CWAgent",
+      "metric": "disk_used_percent",
+      "scope": "worker",
+      "dimensions": {
+        "InstanceId": "<worker_instance_id>",
+        "path": "/srv/whatsup/protocol",
+        "fstype": "ext4"
+      },
+      "statistic": "Average",
+      "comparison": "LessThanThreshold",
+      "threshold": 0,
+      "period_seconds": 60,
+      "evaluation_periods": 5,
+      "datapoints_to_alarm": 5,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "agent_config_supplied",
+      "operator_action": "Expected filesystem samples are absent. Check the mount, agent dimensions and volume mapping; do not treat a missing mount as free space."
+    },
+    {
+      "name": "worker-protocol-mount",
+      "namespace": "Whatsup/Operations",
+      "metric": "WorkerProtocolMountHealthy",
+      "scope": "worker",
+      "dimensions": {
+        "Environment": "production",
+        "InstanceId": "<worker_instance_id>"
+      },
+      "statistic": "Minimum",
+      "comparison": "LessThanThreshold",
+      "threshold": 1,
+      "period_seconds": 60,
+      "evaluation_periods": 2,
+      "datapoints_to_alarm": 2,
+      "missing_data": "breaching",
+      "severity": "urgent",
+      "topic": "whatsup-urgent",
+      "availability": "planned_exporter",
+      "operator_action": "Verify the expected EBS volume UUID is mounted. Block worker startup against an empty directory; fence the old owner before any volume handoff."
+    }
+  ],
+  "daily_report": {
+    "utc_time": "09:00",
+    "data": [
+      "active accounts and configured admission limit",
+      "per-host CPU/memory p95 over 24 hours",
+      "worker RSS after warmup and onboarding/backfill peaks",
+      "RDS connections/capacity and storage",
+      "oldest queued job/send ages and unknown count",
+      "latest coordinated backup age",
+      "7-day storage growth and days to fill",
+      "month-to-date spend and forecast",
+      "specific action and estimated cost delta"
+    ],
+    "trend_rule": "Require at least 3 days of data and positive growth to project storage exhaustion. Warn at under 7 days of remaining storage runway. No growth means no finite exhaustion forecast.",
+    "destination": "whatsup-capacity"
+  },
+  "budget": {
+    "initial_monthly_usd": 150,
+    "actual_percent": [
+      80,
+      100
+    ],
+    "forecast_percent": [
+      100
+    ],
+    "destination": "whatsup-capacity",
+    "automatic_shutdown": false
+  },
+  "autonomous_actions": {
+    "initially_allowed": [
+      "existing application retention",
+      "bounded RDS storage autoscaling from 20 to 200 GiB"
+    ],
+    "not_configured": [
+      "EC2 resize/replacement",
+      "worker scale-out/scale-in",
+      "API autoscaling",
+      "notification delivery before deployment"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "captured_at": "2026-10-17T02:52:20.014723+00:00",
+  "source_path": "/extra/dkropachev/mechanic-helper",
+  "source_head": "4e0dbdc498eaa811f74c76e013f5635726b6c492",
+  "source_status": " M libraries/whatsapp/README.md\n M libraries/whatsapp/client.go\n M libraries/whatsapp/events.go\n M libraries/whatsapp/messages.go\n?? libraries/whatsapp/avatars.go\n?? libraries/whatsapp/avatars_test.go\n?? libraries/whatsapp/discovery.go\n?? libraries/whatsapp/discovery_test.go\n?? libraries/whatsapp/sources.go\n",
+  "files": {
+    "libraries/whatsapp/README.md": "6a8550f10675621bdca4cb4b0b83071b15cbd724b9d97da3ced8cd6a96ed14c9",
+    "libraries/whatsapp/avatars.go": "666a7a94142aab4ad7d0a49cbdae956ac6d90d9b31fb3f6750c7a1b30f3a3fb6",
+    "libraries/whatsapp/avatars_test.go": "7c96a3013d1c20b1ba7e1ee1e3f801e22ca9ab757e27b0e496ec09bfb177e743",
+    "libraries/whatsapp/client.go": "a4d162b7669512e24940f08f3e0f5214752132f20cdb5e0f4189cc71eca91057",
+    "libraries/whatsapp/client_test.go": "132da545cd41e6a4da2d421650b818fca83f4ea5a0cc6deb351f99486e7811b0",
+    "libraries/whatsapp/cmd/wa-client/main.go": "c27c1af1569c6008df90f521cf0e274f0670acb04f433ff6ebe90fe56c4a28eb",
+    "libraries/whatsapp/discovery.go": "da4baeada3285275c1a756baa03d5073f453725a237d19db02fd8e27907ef6df",
+    "libraries/whatsapp/discovery_test.go": "00696b6660e50067e4f258e3484c25be8ed245d77ba52ee6cc9c0218cf320a79",
+    "libraries/whatsapp/events.go": "7773d429f1dd9aeb2b0bab51502a5eff6d482049a444f0e99e397654aa1213e4",
+    "libraries/whatsapp/go.mod": "de68fede08592944f46b9e30fdf10fea7264c877e2a6687a1e2ce379aec2b270",
+    "libraries/whatsapp/go.sum": "2588f9af2427340bd838000cf63337c577dd5da540afbabd1f9e05eca4ba8443",
+    "libraries/whatsapp/messages.go": "7a5a6cf9a96dddb7b504ff6f523138f2ade89d7759545a61b3bd80b0af99e657",
+    "libraries/whatsapp/sources.go": "b10edf314206e17fc853d3cfb4aef416e748f1492630c2617c9545fd5162daf1"
+  },
+  "purpose": "Behavioral specification only; Go runtime is not used. Snapshot includes tracked modifications and untracked additions. No protocol credentials copied."
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Whatsup encrypted daily backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/whatsup
+ExecStart=/bin/bash -c 'exec scripts/backup.sh "/srv/whatsup-backups/$(date -u +%%Y%%m%%dT%%H%%M%%SZ).tar.age"'
+UMask=0077
+# Configure BACKUP_STAGING_DIR and BACKUP_AGE_RECIPIENT in the protected .env.
+# Route OnFailure to the operator notification service before enabling.

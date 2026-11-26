@@ -1,0 +1,7 @@
+[package]
+name = "whatsup-pg"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+sqlx-core = { version = "=0.8.6", default-features = false, features = ["_rt-tokio", "_tls-rustls-ring-webpki", "json", "migrate"] }
+sqlx-postgres = { version = "=0.8.6", default-features = false, features = ["uuid", "chrono", "json", "migrate"] }

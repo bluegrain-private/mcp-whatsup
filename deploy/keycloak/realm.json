@@ -1,0 +1,211 @@
+{
+  "realm": "whatsup",
+  "enabled": true,
+  "displayName": "Whatsup",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 43200,
+  "ssoSessionMaxLifespan": 43200,
+  "defaultDefaultClientScopes": [
+    "profile",
+    "email",
+    "wa:read"
+  ],
+  "defaultOptionalClientScopes": [
+    "wa:send"
+  ],
+  "clientScopes": [
+    {
+      "name": "profile",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      }
+    },
+    {
+      "name": "email",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      }
+    },
+    {
+      "name": "wa:read",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read your available WhatsApp conversations"
+      },
+      "protocolMappers": [
+        {
+          "name": "whatsup-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${PUBLIC_URL}/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "whatsup-subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "wa:send",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Request direct sending (also requires permission in Whatsup)"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "whatsup-resource",
+      "name": "Whatsup MCP resource",
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "attributes": {
+        "resource_url": "${PUBLIC_URL}/mcp"
+      }
+    },
+    {
+      "clientId": "whatsup-console",
+      "name": "Whatsup console",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${PUBLIC_URL}/auth/callback"
+      ],
+      "webOrigins": [
+        "${PUBLIC_URL}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "profile",
+        "email",
+        "wa:read"
+      ],
+      "optionalClientScopes": [
+        "wa:send"
+      ]
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "google",
+      "providerId": "google",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${GOOGLE_CLIENT_ID}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET}",
+        "defaultScope": "openid profile email",
+        "useJwksUrl": "true"
+      }
+    }
+  ],
+  "clientProfiles": {
+    "profiles": [
+      {
+        "name": "whatsup-pkce",
+        "executors": [
+          {
+            "executor": "pkce-enforcer",
+            "configuration": {
+              "auto-configure": true
+            }
+          }
+        ]
+      },
+      {
+        "name": "whatsup-cimd",
+        "executors": [
+          {
+            "executor": "whatsup-compatible-cimd",
+            "configuration": {
+              "cimd-allow-http-scheme": false,
+              "cimd-allow-permitted-domains": [
+                "chatgpt.com",
+                "*.chatgpt.com",
+                "openai.com",
+                "*.openai.com",
+                "claude.ai",
+                "persistent.oaistatic.com",
+                "localhost",
+                "127.0.0.1"
+              ],
+              "cimd-restrict-same-domain": false,
+              "only-allow-confidential-client": false,
+              "accept-public-client-with-confidential-client-only-grant": true,
+              "cimd-resource-indicator-allow-list": [
+                "${PUBLIC_URL}/mcp"
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "clientPolicies": {
+    "policies": [
+      {
+        "name": "require-pkce",
+        "enabled": true,
+        "conditions": [
+          {
+            "condition": "any-client",
+            "configuration": {}
+          }
+        ],
+        "profiles": [
+          "whatsup-pkce"
+        ]
+      },
+      {
+        "name": "trusted-cimd",
+        "enabled": true,
+        "conditions": [
+          {
+            "condition": "client-id-uri",
+            "configuration": {
+              "client-id-uri-scheme": [
+                "https"
+              ],
+              "client-id-uri-allow-permitted-domains": [
+                "chatgpt.com",
+                "*.chatgpt.com",
+                "claude.ai"
+              ]
+            }
+          }
+        ],
+        "profiles": [
+          "whatsup-cimd"
+        ]
+      }
+    ]
+  }
+}

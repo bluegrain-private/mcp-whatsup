@@ -1,0 +1,30 @@
+# Scrape /api/v1/metrics with a protected read-only workspace grant.
+# Configure alertmanager routing and host/disk metrics separately.
+groups:
+  - name: whatsup-pilot
+    rules:
+      - alert: WhatsupJobStalled
+        expr: whatsup_oldest_pending_job_seconds > 600
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: 'Whatsup ordinary job backlog is stalled'}
+      - alert: WhatsupSendStalled
+        expr: whatsup_oldest_queued_send_seconds > 3600
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: 'Whatsup sends are waiting; do not replace uncertain sends'}
+      - alert: WhatsupMediaQuota
+        expr: whatsup_media_bytes / whatsup_media_quota_bytes > 0.9
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: 'Whatsup workspace media cache is near quota'}
+      - alert: WhatsupPilotCapacity
+        expr: whatsup_account_capacity_warning == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: 'Whatsup pilot account capacity reached'}
+      - alert: WhatsupUnknownSend
+        expr: whatsup_outbox_unknown > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: 'Whatsup send needs receipt reconciliation; never automatically resend'}

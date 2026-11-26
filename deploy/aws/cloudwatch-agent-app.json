@@ -1,0 +1,44 @@
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "omit_hostname": true
+  },
+  "metrics": {
+    "namespace": "CWAgent",
+    "append_dimensions": {
+      "InstanceId": "${aws:InstanceId}"
+    },
+    "metrics_collected": {
+      "mem": {
+        "measurement": [
+          "mem_available_percent"
+        ],
+        "metrics_collection_interval": 60
+      },
+      "disk": {
+        "measurement": [
+          "used_percent",
+          "free"
+        ],
+        "resources": [
+          "/"
+        ],
+        "metrics_collection_interval": 60,
+        "drop_device": true,
+        "ignore_file_system_types": [
+          "sysfs",
+          "devtmpfs",
+          "tmpfs",
+          "overlay",
+          "squashfs",
+          "proc",
+          "procfs",
+          "cgroup",
+          "cgroup2",
+          "tracefs",
+          "nsfs"
+        ]
+      }
+    }
+  }
+}

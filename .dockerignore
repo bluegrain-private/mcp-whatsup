@@ -1,0 +1,13 @@
+.git
+target
+web/node_modules
+web/dist
+.env
+data
+references
+test-results
+playwright-report
+
+artifacts
+web/test-results
+web/playwright-report
