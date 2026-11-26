@@ -1,9 +1,20 @@
 name: checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions: {contents: read}
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   rust:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16.14-alpine
@@ -19,7 +30,7 @@ jobs:
       - run: mkdir -p artifacts
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets --features restore-drill -- -D warnings
-      - run: cargo test --locked --all-targets -- --include-ignored --test-threads=1 --nocapture | tee artifacts/rust-tests.log
+      - run: cargo test --locked --all-targets -- --include-ignored --test-threads=1 --nocapture 2>&1 | tee artifacts/rust-tests.log
       - run: python3 scripts/verify-provenance.py
       - run: python3 scripts/verify-compose.py
       - run: sudo apt-get update && sudo apt-get install -y age
@@ -29,6 +40,7 @@ jobs:
         with: {name: backend-verification, path: artifacts/, retention-days: 7}
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: {run: {working-directory: web}}
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +60,7 @@ jobs:
           retention-days: 7
   containers:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: mkdir -p artifacts
