@@ -1,5 +1,27 @@
 # Single-host operations
 
+## CI checks and runner access
+
+The `checks` workflow runs on pull requests and pushes to `main`. Feature-branch
+pushes are checked through their pull request, avoiding duplicate runs. A new run
+cancels older runs for the same PR or branch. Operators can start a fresh run with
+`gh workflow run ci.yaml --ref <branch>`. Jobs use Bash with pipeline failure
+propagation, so logging through `tee` cannot hide a failing test command.
+
+If all jobs fail before any steps run, inspect the check annotations. GitHub's
+message about failed account payments or a spending limit means hosted runners
+were denied before executing the workflow. An organization billing owner must
+check payment status and Actions budgets in
+[organization billing settings](https://github.com/organizations/bluegrain-llc/settings/billing).
+Workflow edits cannot remove that account restriction. The repository remains
+private; use a provisioned self-hosted runner only after verifying its access and
+labels. Do not disable checks to treat this condition as a successful run.
+
+After restoring runner access, rerun the failed workflow with
+`gh run rerun <run-id> --failed` and check its result with
+`gh run watch <run-id> --exit-status`. CI builds and tests the application; it does
+not deploy to production.
+
 ## Provisioning
 
 Use a Linux host with Docker Compose, DNS for the app/auth origins, inbound 80/443, and outbound access to WhatsApp, Google, and the trusted OAuth metadata hosts. Keep the `.env` file private and back up the encryption key separately from the data. Generate database passwords with URL-safe characters because the Compose URLs interpolate them.
