@@ -1,0 +1,14 @@
+/target/
+/web/node_modules/
+/web/dist/
+.env
+/data/
+*.sqlite*
+/test-results/
+/playwright-report/
+**/__pycache__/
+**/test-results/
+**/playwright-report/
+/web/*.tsbuildinfo
+
+/artifacts/

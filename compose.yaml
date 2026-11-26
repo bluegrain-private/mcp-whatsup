@@ -1,0 +1,113 @@
+name: whatsup
+x-app: &app
+  image: whatsup:local
+  build: .
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+services:
+  postgres:
+    image: postgres:16.14-alpine@sha256:16bc17c64a573ef34162af9298258d1aec548232985b33ed7b1eac33ba35c229
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: whatsup
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?required}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?required}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?required}
+    volumes:
+      - ${POSTGRES_DATA_DIR:?set encrypted host path}:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck: {test: [CMD-SHELL, 'pg_isready -U postgres -d whatsup'], interval: 5s, timeout: 3s, retries: 20}
+  migrate:
+    <<: *app
+    restart: 'no'
+    command: [migrate]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/whatsup
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?required}
+    depends_on: {postgres: {condition: service_healthy}}
+  db-grants:
+    image: postgres:16.14-alpine@sha256:16bc17c64a573ef34162af9298258d1aec548232985b33ed7b1eac33ba35c229
+    restart: 'no'
+    environment: {PGPASSWORD: '${POSTGRES_PASSWORD}'}
+    command: [psql, -h, postgres, -U, postgres, -d, whatsup, -v, ON_ERROR_STOP=1, -f, /grants.sql]
+    volumes: [./deploy/grants.sql:/grants.sql:ro]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+  keycloak:
+    image: whatsup-keycloak:26.8.1
+    build: ./deploy/keycloak
+    restart: unless-stopped
+    command: [start, --import-realm, "--features=cimd,resource-indicators", --http-enabled=true, --proxy-headers=xforwarded, --health-enabled=true]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?required}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?required}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?required}
+      KC_DB_POOL_INITIAL_SIZE: '1'
+      KC_DB_POOL_MIN_SIZE: '1'
+      KC_DB_POOL_MAX_SIZE: ${KEYCLOAK_DB_POOL_MAX:-20}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: whatsup_keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: https://${AUTH_DOMAIN}
+      KC_HTTP_MANAGEMENT_HEALTH_ENABLED: 'true'
+    volumes: [./deploy/keycloak/realm.json:/opt/keycloak/data/import/whatsup-realm.json:ro]
+    depends_on: {postgres: {condition: service_healthy}}
+    healthcheck:
+      test: [CMD-SHELL, "bash -c 'exec 3<>/dev/tcp/localhost/9000; echo -e \"GET /health/ready HTTP/1.0\\r\\n\\r\\n\" >&3; head -n 1 <&3 | grep -q \" 200 \"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  api:
+    <<: *app
+    environment:
+      DATABASE_URL: postgres://whatsup_api:${API_DB_PASSWORD}@postgres:5432/whatsup
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?required}
+      PUBLIC_URL: ${PUBLIC_URL:?required}
+      OIDC_ISSUER: ${OIDC_ISSUER:?required}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-whatsup-console}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?required}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      ACTIVE_ACCOUNT_LIMIT: ${ACTIVE_ACCOUNT_LIMIT:-20}
+      REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-60}
+      ADMISSION_PER_MINUTE: ${ADMISSION_PER_MINUTE:-1200}
+      AUTH_CONCURRENCY: ${AUTH_CONCURRENCY:-32}
+      SSE_PER_GRANT: ${SSE_PER_GRANT:-2}
+      JOBS_PER_ACCOUNT: ${JOBS_PER_ACCOUNT:-100}
+      MEDIA_QUOTA_BYTES: ${MEDIA_QUOTA_BYTES:-1073741824}
+      SENDS_PER_HOUR: ${SENDS_PER_HOUR:-20}
+      SENDS_PER_DAY: ${SENDS_PER_DAY:-100}
+    depends_on: {db-grants: {condition: service_completed_successfully},keycloak: {condition: service_healthy}}
+    healthcheck: {test: [CMD, curl, -fsS, http://localhost:8080/ready], interval: 10s, timeout: 3s, retries: 3}
+  worker:
+    <<: *app
+    command: [worker]
+    environment:
+      DATABASE_URL: postgres://whatsup_worker:${WORKER_DB_PASSWORD}@postgres:5432/whatsup
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?required}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      ACTIVE_ACCOUNT_LIMIT: ${ACTIVE_ACCOUNT_LIMIT:-20}
+      JOBS_PER_ACCOUNT: ${JOBS_PER_ACCOUNT:-100}
+      MEDIA_QUOTA_BYTES: ${MEDIA_QUOTA_BYTES:-1073741824}
+      DATA_DIR: /data
+    volumes: ['${PROTOCOL_DATA_DIR:?set encrypted host path}:/data']
+    depends_on: {db-grants: {condition: service_completed_successfully}}
+    healthcheck: {test: [CMD, worker, --health], interval: 10s, timeout: 3s, retries: 3}
+    stop_grace_period: 60s
+  caddy:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?required}
+      AUTH_DOMAIN: ${AUTH_DOMAIN:?required}
+    ports: ['80:80','443:443']
+    volumes: [./deploy/Caddyfile:/etc/caddy/Caddyfile:ro,caddy_data:/data,caddy_config:/config]
+    depends_on: {api: {condition: service_healthy},keycloak: {condition: service_healthy}}
+volumes: {caddy_data: {},caddy_config: {}}

@@ -1,0 +1,50 @@
+{
+  "currency": "USD",
+  "region": "us-east-1",
+  "hours_per_month": 730,
+  "status": "planning_estimate_not_an_aws_quote",
+  "initial_instances": {
+    "app": "t3a.medium",
+    "worker": "t3a.medium",
+    "rds": "db.t4g.small"
+  },
+  "line_items": {
+    "app_compute": 27.448,
+    "worker_compute": 27.448,
+    "rds_compute": 23.36,
+    "ebs_140_gib": 11.200000000000001,
+    "rds_storage_20_gib": 2.3000000000000003,
+    "two_public_ipv4": 7.3
+  },
+  "allowances_monthly_usd": {
+    "monitoring_and_notifications": [
+      15,
+      25
+    ],
+    "secrets_dns_registry": [
+      3,
+      6
+    ],
+    "protocol_snapshots_and_s3_exports": [
+      2,
+      8
+    ],
+    "internet_egress": [
+      0,
+      10
+    ]
+  },
+  "notes": [
+    "Unlimited CPU credit charges are additional if baseline is exceeded; monitor and switch to fixed-performance compute if sustained.",
+    "Monitoring reserve assumes bounded custom metric cardinality, standard-resolution alarms, small logs, and no always-on Prometheus/Grafana server.",
+    "Worker disk persists through resize/replacement. RDS has 7-day backups and bounded storage autoscaling; growth increases the bill.",
+    "Managed database role/bootstrap compatibility and remote backup orchestration must be implemented/verified before deployment.",
+    "No managed ALB or NAT gateway is provisioned in this plan.",
+    "Initial worker capacity is unmeasured. Keep pilot admission limit 20 and validate actual paired sessions before admitting that many."
+  ],
+  "resource_subtotal": 99.056,
+  "estimated_monthly_range": [
+    119.06,
+    148.06
+  ]
+}

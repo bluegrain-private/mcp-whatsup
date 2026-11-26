@@ -1,0 +1,11 @@
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 33MB
+	}
+	reverse_proxy api:8080
+}
+{$AUTH_DOMAIN} {
+	# Proxy headers are overwritten by Caddy. Keycloak is never published directly.
+	reverse_proxy keycloak:8080
+}

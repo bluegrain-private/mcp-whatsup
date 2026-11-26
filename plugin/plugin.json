@@ -1,0 +1,7 @@
+{
+ "$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+ "name":"whatsup","version":"0.1.0",
+ "description":"Search your available WhatsApp context, with direct sending enabled per connection.",
+ "author":{"name":"Whatsup"},"homepage":"https://whatsup.example.com","license":"MIT",
+ "extensions":{"com.openai":{"interface":{"displayName":"Whatsup","shortDescription":"Your WhatsApp context, connected","category":"Productivity","capabilities":["Read","Write"],"brandColor":"#073e35"}}}
+}

@@ -1,0 +1,61 @@
+name: checks
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.14-alpine
+        env: {POSTGRES_PASSWORD: local-test-only, POSTGRES_DB: whatsup}
+        ports: ['5432:5432']
+        options: --health-cmd 'pg_isready -U postgres' --health-interval 5s --health-timeout 3s --health-retries 20
+    env: {TEST_DATABASE_URL: 'postgres://postgres:local-test-only@localhost:5432/whatsup'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.98.1
+        with: {components: 'rustfmt,clippy'}
+      - uses: Swatinem/rust-cache@v2
+      - run: mkdir -p artifacts
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets --features restore-drill -- -D warnings
+      - run: cargo test --locked --all-targets -- --include-ignored --test-threads=1 --nocapture | tee artifacts/rust-tests.log
+      - run: python3 scripts/verify-provenance.py
+      - run: python3 scripts/verify-compose.py
+      - run: sudo apt-get update && sudo apt-get install -y age
+      - run: python3 scripts/restore-drill.py > artifacts/restore-drill.log 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: backend-verification, path: artifacts/, retention-days: 7}
+  web:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: web}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24.16.0', cache: npm, cache-dependency-path: web/package-lock.json}
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-build-and-tests
+          path: |
+            web/dist/
+            web/test-results/
+          retention-days: 7
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p artifacts
+      - run: docker build -t whatsup:hardening . > artifacts/container-build.log 2>&1
+      - run: docker build -t whatsup-keycloak:26.8.1 deploy/keycloak > artifacts/keycloak-build.log 2>&1
+      - run: python3 scripts/verify-compose.py
+      - run: python3 scripts/smoke-compose.py > artifacts/container-smoke.log 2>&1
+      - run: docker save whatsup:hardening whatsup-keycloak:26.8.1 | gzip > artifacts/pilot-images.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: container-build-and-smoke, path: artifacts/, retention-days: 7}
