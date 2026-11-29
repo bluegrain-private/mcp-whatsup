@@ -601,13 +601,17 @@ mod cache_tests {
         };
         let auth = Auth::new(Service { store, config });
         let token = signed(&auth, "whatsup-test");
+        // Signing RSA tokens inside the flood loop can consume the entire
+        // ten-second refresh throttle on a busy runner. Reuse one unknown-key
+        // token so this measures cache throttling rather than signing speed.
+        let unknown = signed(&auth, "unknown");
         let aud = auth.service.config.resource();
         let results =
             futures_util::future::join_all((0..32).map(|_| auth.verify(&token, &aud))).await;
         assert!(results.iter().all(Result::is_ok));
         assert_eq!(state.hits.load(Ordering::SeqCst), 1);
         for _ in 0..100 {
-            assert!(auth.verify(&signed(&auth, "unknown"), &aud).await.is_err());
+            assert!(auth.verify(&unknown, &aud).await.is_err());
         }
         assert_eq!(state.hits.load(Ordering::SeqCst), 1);
         *state.kid.lock().await = "rotated".into();
