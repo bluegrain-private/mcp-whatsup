@@ -50,3 +50,10 @@ For a complete repeatable local verification, set a disposable administrator-own
 The [minimal AWS infrastructure and scaling-notification plan](docs/aws-minimal-infrastructure.md) starts with two small EC2 instances and managed PostgreSQL. It includes staged resizing, CloudWatch/SNS alert definitions and host-agent configuration examples in `deploy/aws/`; these are planning artifacts, not an installed cloud deployment.
 
 A [7-day free trial](docs/trial-and-payments.md) starts with the first successful number connection, with no card or automatic charge. The published paid offer is **$10 per linked WhatsApp account/month** (up to three); hosted Stripe checkout and recurring collection still need configuration/integration. Trial expiry pauses sync/activity while account controls remain available.
+
+## Bluegrain catalog listing
+
+[`.bluegrain/product.json`](.bluegrain/product.json) supplies the shared Bluegrain
+catalog card and product page. See [the contribution notes](.bluegrain/README.md)
+for validation and the website import process. The bundle contains plain-text
+product data and vector logos; website-owned templates render both views.
