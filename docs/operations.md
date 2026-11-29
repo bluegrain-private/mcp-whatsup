@@ -44,7 +44,7 @@ Use `/api/v1/metrics` with a scoped key to monitor each workspace. Alert on stal
 
 ## Encrypted backup
 
-Install `age` and `rg` on the operator host. Set `BACKUP_STAGING_DIR` to an encrypted, private directory and `BACKUP_AGE_RECIPIENT` to your backup recipient’s public key. Run `scripts/backup.sh /backup/whatsup-<date>.tar.age` as an operator able to read the protected bind directories. It quiesces API/worker/Keycloak, dumps both databases, archives protocol data, encrypts the combined archive, and restarts services that were running before the backup. Temporary plaintext exists only in the configured encrypted staging directory and is removed by the exit trap.
+Install `age` on the operator host. Set `BACKUP_STAGING_DIR` to an encrypted, private directory and `BACKUP_AGE_RECIPIENT` to your backup recipient’s public key. Run `scripts/backup.sh /backup/whatsup-<date>.tar.age` as an operator able to read the protected bind directories. It quiesces API/worker/Keycloak, dumps both databases, archives protocol data, encrypts the combined archive, and restarts services that were running before the backup. Temporary plaintext exists only in the configured encrypted staging directory and is removed by the exit trap. Service selection uses Bash builtins, so a missing search utility cannot silently erase the restart list.
 
 Keep the corresponding `ENCRYPTION_KEY`, database passwords, deployment environment, and private age identity in separate protected recovery storage. The encrypted archive does not include `.env` or the vault key. A missing vault key makes stored media descriptors, bytes, and browser sessions unrecoverable.
 
