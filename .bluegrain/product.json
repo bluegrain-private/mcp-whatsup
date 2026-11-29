@@ -1,0 +1,31 @@
+{
+  "$schema": "https://bluegrain.org/contracts/product.schema.json",
+  "schemaVersion": "1.0.0",
+  "id": "whatsapp",
+  "name": "WhatsApp",
+  "kind": "mcp-and-plugin",
+  "status": "coming-soon",
+  "card": {
+    "description": "Bring WhatsApp into your AI workflow."
+  },
+  "page": {
+    "summary": "Connect your AI to WhatsApp.",
+    "description": "A hosted MCP and a client-specific plugin, with agent-guided installation and configuration.",
+    "sections": [
+      {
+        "title": "What’s included",
+        "body": "WhatsApp MCP + plugin."
+      },
+      {
+        "title": "Availability",
+        "body": "Implemented beta candidate. Hosted release and client verification are pending."
+      }
+    ]
+  },
+  "branding": {
+    "icon": "assets/icon.svg",
+    "wordmark": "assets/wordmark.svg",
+    "background": "#25D366",
+    "surface": "#EAF9EF"
+  }
+}
