@@ -49,6 +49,8 @@ type WorkspaceAccess = {
   trial_days: number;
   card_required: boolean;
   checkout_available: boolean;
+  billing_test_mode?: boolean;
+  portal_available?: boolean;
   unit_amount_cents: number;
   currency: string;
   billing_interval: string;
@@ -605,6 +607,37 @@ function TrialNotice({ access }: { access: WorkspaceAccess }) {
   );
 }
 function TrialBilling({ access }: { access: WorkspaceAccess }) {
+  const [quantity, setQuantity] = useState(Math.max(1, access.linked_accounts));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function openBilling(path: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ url: string; test_mode: boolean }>(
+        path,
+        path.endsWith("checkout") ? { quantity } : {},
+      );
+      const url = new URL(result.url);
+      const expectedHost = path.endsWith("checkout")
+        ? "checkout.stripe.com"
+        : "billing.stripe.com";
+      if (
+        !result.test_mode ||
+        url.protocol !== "https:" ||
+        url.hostname !== expectedHost ||
+        url.username ||
+        url.password ||
+        url.port
+      ) {
+        throw new Error("The billing provider returned an invalid redirect.");
+      }
+      window.location.assign(url.href);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Billing is unavailable.");
+      setBusy(false);
+    }
+  }
   const money = (cents: number) =>
     new Intl.NumberFormat(undefined, {
       style: "currency",
@@ -698,10 +731,61 @@ function TrialBilling({ access }: { access: WorkspaceAccess }) {
           </p>
           <p>You are not being billed during your free trial.</p>
 
-          <p>
-            Paid access is $10 per linked WhatsApp account each month. Online
-            checkout is not open yet. No payment details are collected here.
-          </p>
+          {access.billing_test_mode ? (
+            <>
+              <p role="status">
+                Test payments only. No real charges are made and completing
+                checkout does not activate paid access.
+              </p>
+              {access.checkout_available && (
+                <>
+                  <label htmlFor="billing-slots">Account slots</label>
+                  <select
+                    id="billing-slots"
+                    value={quantity}
+                    disabled={busy}
+                    onChange={(e) => setQuantity(Number(e.target.value))}
+                  >
+                    {[1, 2, 3]
+                      .filter((n) => n >= access.linked_accounts)
+                      .map((n) => (
+                        <option key={n} value={n}>
+                          {n} {n === 1 ? "account" : "accounts"} ·{" "}
+                          {money(n * access.unit_amount_cents)}/month
+                        </option>
+                      ))}
+                  </select>
+                  <p>
+                    Monthly subscription in test mode, before applicable tax.
+                    Cancellation takes effect at period end. Use Stripe test
+                    payment details only.
+                  </p>
+                  <button
+                    className="button small"
+                    disabled={busy}
+                    onClick={() => openBilling("/billing/checkout")}
+                  >
+                    Open test checkout ↗
+                  </button>
+                </>
+              )}
+              {access.portal_available && (
+                <button
+                  className="button small"
+                  disabled={busy}
+                  onClick={() => openBilling("/billing/portal")}
+                >
+                  Open test billing portal ↗
+                </button>
+              )}
+              {error && <p role="alert">{error}</p>}
+            </>
+          ) : (
+            <p>
+              Paid access is $10 per linked WhatsApp account each month. Online
+              checkout is not open yet. No payment details are collected here.
+            </p>
+          )}
           <p>
             Your trial is shared across all numbers in your workspace. Unlinking
             or reconnecting a number does not restart it.

@@ -7,6 +7,7 @@ cargo fmt --all --check
 cargo clippy --locked --all-targets --features restore-drill -- -D warnings 2>&1 | tee artifacts/clippy.log
 cargo test --locked --all-targets -- --include-ignored --test-threads=1 --nocapture 2>&1 | tee artifacts/rust-tests.log
 npm --prefix web ci
+npm --prefix web exec -- playwright install chromium
 npm --prefix web run build 2>&1 | tee artifacts/frontend-build.log
 npm --prefix web test 2>&1 | tee artifacts/browser-tests.log
 python3 scripts/verify-provenance.py

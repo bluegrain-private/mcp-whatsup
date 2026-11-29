@@ -12,10 +12,12 @@ If all jobs fail before any steps run, inspect the check annotations. GitHub's
 message about failed account payments or a spending limit means hosted runners
 were denied before executing the workflow. An organization billing owner must
 check payment status and Actions budgets in
-[organization billing settings](https://github.com/organizations/bluegrain-llc/settings/billing).
-Workflow edits cannot remove that account restriction. The repository remains
-private; use a provisioned self-hosted runner only after verifying its access and
-labels. Do not disable checks to treat this condition as a successful run.
+[organization billing settings](https://github.com/organizations/bluegrain-private/settings/billing).
+Workflow edits cannot remove an account restriction. The repository is public;
+recheck a fresh run after a visibility change before assuming the earlier runner
+restriction still applies. Use a provisioned self-hosted runner only after
+verifying its access and labels. Do not disable checks to treat a runner or test
+failure as a successful run.
 
 After restoring runner access, rerun the failed workflow with
 `gh run rerun <run-id> --failed` and check its result with
@@ -92,3 +94,5 @@ Run `scripts/restore-drill.py` for a disposable encrypted application/identity/p
 For a two-host AWS deployment, use the [minimal AWS plan](aws-minimal-infrastructure.md). The current single-host backup/check utilities need managed-database and multi-host adapters before use there; alert contracts and agent examples alone do not install notifications.
 
 The trial migration gives existing successfully linked workspaces one full week from upgrade and preserves unused trials for unpaired workspaces. The worker must run continuously to stop expired actors/cancel queued content; API/dispatch checks do not rely on a cleanup timer. The published $10/account/month price is not live billing. Do not launch a paid service until Stripe and renewal/recovery reconciliation pass the [payment acceptance gates](trial-and-payments.md).
+
+The optional [Stripe test checkout](trial-and-payments.md#test-checkout-and-portal) requires migration 0004 and reapplying grants. Keep `BILLING_MODE=disabled` on production. Only the API receives test-provider settings; workers never receive payment credentials or access billing mappings. Test checkout completion does not enable workspace access. Preserve billing request keys during recovery: an old snapshot can lose a provider-created customer or subscription, so reconcile provider state before reopening test checkout after a restore. The synthetic restore fixture does not establish that reconciliation. Unacknowledged attempts older than 23 hours require operator reconciliation, with checkout kept disabled until resolved.

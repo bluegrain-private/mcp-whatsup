@@ -54,6 +54,8 @@ if __name__ == '__main__':
                     assert row['Health'] == 'healthy', row['Service']
             roles = subprocess.check_output(command + ['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'whatsup', '-Atc', "SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname LIKE 'whatsup_%' ORDER BY rolname"], env=environment, text=True)
             assert 'whatsup_api|f|f' in roles and 'whatsup_worker|f|t' in roles and 'whatsup_keycloak|f|f' in roles
+            privileges = subprocess.check_output(command + ['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'whatsup', '-Atc', "SELECT has_table_privilege('whatsup_api','workspace_access','UPDATE'),has_table_privilege('whatsup_worker','workspace_access','UPDATE'),has_table_privilege('whatsup_worker','billing_workspaces','SELECT'),has_table_privilege('whatsup_api','billing_workspaces','DELETE')"], env=environment, text=True).strip()
+            assert privileges == 'f|f|f|f', 'runtime entitlement/billing privileges are too broad'
             for name in ['DB_POOL_SIZE','JOBS_PER_ACCOUNT','MEDIA_QUOTA_BYTES','ACTIVE_ACCOUNT_LIMIT','AUTH_CONCURRENCY','ADMISSION_PER_MINUTE','SSE_PER_GRANT','REQUESTS_PER_MINUTE','SENDS_PER_HOUR','SENDS_PER_DAY']:
                 invalid = subprocess.run(['docker','run','--rm','-e','DATABASE_URL=postgres://localhost/unused','-e','ENCRYPTION_KEY='+'07'*32,'-e',name+'=0',tag,'worker'], capture_output=True, text=True)
                 assert invalid.returncode != 0 and 'positive' in invalid.stderr, name

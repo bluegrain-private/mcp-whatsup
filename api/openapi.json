@@ -1636,6 +1636,133 @@
         ]
       }
     },
+    "/api/v1/billing/checkout": {
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "quantity": {
+                    "maximum": 3,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "quantity"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Owner-scoped response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "402": {
+            "description": "Trial ended; workspace activity paused (code trial_expired)"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Resource missing"
+          },
+          "409": {
+            "description": "Idempotency conflict or media quota exceeded"
+          },
+          "429": {
+            "description": "Rate or concurrency limit; Retry-After seconds"
+          },
+          "503": {
+            "description": "Pilot capacity reached; Retry-After seconds"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/v1/billing/portal": {
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-scoped response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "402": {
+            "description": "Trial ended; workspace activity paused (code trial_expired)"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "404": {
+            "description": "Resource missing"
+          },
+          "409": {
+            "description": "Idempotency conflict or media quota exceeded"
+          },
+          "429": {
+            "description": "Rate or concurrency limit; Retry-After seconds"
+          },
+          "503": {
+            "description": "Pilot capacity reached; Retry-After seconds"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/v1/grants": {
       "get": {
         "parameters": [],
