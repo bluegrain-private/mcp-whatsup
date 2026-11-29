@@ -12,18 +12,21 @@ output=${1:?usage: scripts/backup.sh /path/to/backup.tar.age}
 command -v age >/dev/null
 stage=''
 partial=''
-running=$(docker compose ps --status running --services)
-running=$(printf '%s\n' "$running" | rg '^(api|worker|keycloak)$' || true)
+services=$(docker compose ps --status running --services)
+running_services=()
+while IFS= read -r service; do
+  case "$service" in
+    api|worker|keycloak) running_services+=("$service") ;;
+  esac
+done <<< "$services"
 cleanup() {
   result=$?
   trap - EXIT
   [[ -z "$partial" ]] || rm -f -- "$partial"
   [[ -z "$stage" ]] || rm -rf -- "$stage"
-  if [[ -n "$running" ]]; then
-    while IFS= read -r service; do
-      docker compose start "$service" >/dev/null || result=1
-    done <<< "$running"
-  fi
+  for service in "${running_services[@]}"; do
+    docker compose start "$service" >/dev/null || result=1
+  done
   exit "$result"
 }
 trap cleanup EXIT

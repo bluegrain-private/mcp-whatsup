@@ -28,9 +28,17 @@ pub struct App {
     pub service: Service,
     pub auth: Auth,
     pub admission: crate::admission::Admission,
+    pub billing: Option<crate::billing::Billing>,
 }
 pub fn router(service: Service) -> Router {
+    router_with_billing(service, None)
+}
+pub fn router_with_billing(
+    service: Service,
+    configured_billing: Option<crate::billing::Billing>,
+) -> Router {
     let app = App {
+        billing: configured_billing,
         admission: crate::admission::Admission::new(
             service.config.admission_per_minute,
             service.config.sse_per_grant,
@@ -41,6 +49,8 @@ pub fn router(service: Service) -> Router {
     let private = Router::new()
         .route("/me", get(me))
         .route("/billing", get(billing))
+        .route("/billing/checkout", post(checkout))
+        .route("/billing/portal", post(portal))
         .route("/tools/{tool}", post(tool))
         .route("/accounts", get(accounts).post(link))
         .route("/accounts/{account}", delete(unlink))
@@ -204,17 +214,48 @@ async fn me(
     h: HeaderMap,
 ) -> Result<Json<Value>> {
     console(&p)?;
-    app.auth.me(&h, &p).await
+    let mut me = app.auth.me(&h, &p).await?;
+    if let Some(billing) = &app.billing {
+        billing.describe(p.owner, &mut me.0["access"]).await?;
+    }
+    Ok(me)
 }
 async fn billing(
     State(app): State<App>,
     Extension(p): Extension<Principal>,
 ) -> Result<Json<Value>> {
     console(&p)?;
-    Ok(Json(
-        serde_json::to_value(app.service.store.workspace_access(p.owner).await?)
-            .map_err(|_| Error::internal())?,
-    ))
+    let mut access = serde_json::to_value(app.service.store.workspace_access(p.owner).await?)
+        .map_err(|_| Error::internal())?;
+    if let Some(billing) = &app.billing {
+        billing.describe(p.owner, &mut access).await?;
+    }
+    Ok(Json(access))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Checkout {
+    quantity: u8,
+}
+async fn checkout(
+    State(app): State<App>,
+    Extension(p): Extension<Principal>,
+    Json(input): Json<Checkout>,
+) -> Result<Json<Value>> {
+    console(&p)?;
+    let billing = app
+        .billing
+        .as_ref()
+        .ok_or_else(|| Error::conflict("Checkout is not configured"))?;
+    Ok(Json(billing.checkout(&p, input.quantity).await?))
+}
+async fn portal(State(app): State<App>, Extension(p): Extension<Principal>) -> Result<Json<Value>> {
+    console(&p)?;
+    let billing = app
+        .billing
+        .as_ref()
+        .ok_or_else(|| Error::conflict("Billing portal is not configured"))?;
+    Ok(Json(billing.portal(&p).await?))
 }
 async fn tool(
     State(app): State<App>,
@@ -759,6 +800,8 @@ pub fn openapi() -> Value {
     for (path, methods) in [
         ("/me", vec!["get"]),
         ("/billing", vec!["get"]),
+        ("/billing/checkout", vec!["post"]),
+        ("/billing/portal", vec!["post"]),
         ("/accounts", vec!["get", "post"]),
         ("/accounts/{account}", vec!["delete"]),
         ("/accounts/{account}/reconnect", vec!["post"]),
@@ -803,6 +846,9 @@ pub fn openapi() -> Value {
             let mut operation = json!({"parameters":params,"responses":{"200":{"description":"Owner-scoped response"},"401":{"description":"Authentication required"},"402":{"description":"Trial ended; workspace activity paused (code trial_expired)"},"403":{"description":"Permission denied"},"404":{"description":"Resource missing"},"409":{"description":"Idempotency conflict or media quota exceeded"},"429":{"description":"Rate or concurrency limit; Retry-After seconds"},"503":{"description":"Pilot capacity reached; Retry-After seconds"}}});
             if method == "post" || method == "patch" {
                 let schema = match path {
+                    "/billing/checkout" => Some(
+                        json!({"type":"object","additionalProperties":false,"required":["quantity"],"properties":{"quantity":{"type":"integer","minimum":1,"maximum":3}}}),
+                    ),
                     "/accounts" => Some(
                         json!({"type":"object","required":["expected_phone","whole_account_consent"],"properties":{"expected_phone":{"type":"string","pattern":"^\\+[1-9][0-9]{6,14}$"},"whole_account_consent":{"type":"boolean","const":true},"pair_code":{"type":"boolean","default":false}}}),
                     ),
@@ -853,6 +899,7 @@ pub fn openapi() -> Value {
                 operation["responses"]["200"] = json!({"description":"Private attachment download","content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}});
             }
             if path.starts_with("/grants")
+                || path.starts_with("/billing/")
                 || matches!(
                     path,
                     "/me"

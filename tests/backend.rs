@@ -185,6 +185,44 @@ impl WaProvider for Mock {
 }
 #[tokio::test]
 #[ignore = "requires TEST_DATABASE_URL"]
+async fn billing_management_requires_a_browser_session() {
+    let f = fixture().await;
+    let token = format!("wu_{}", whatsup::crypto::secret());
+    sqlx::query("UPDATE grants SET key_hash=$2 WHERE id=$1")
+        .bind(f.alice.grant)
+        .bind(digest(&token))
+        .execute(&f.admin.pool)
+        .await
+        .unwrap();
+    let app = whatsup::api::router(f.service);
+    for path in ["/api/v1/billing/checkout", "/api/v1/billing/portal"] {
+        for authenticated in [false, true] {
+            let mut request = Request::builder()
+                .method("POST")
+                .uri(path)
+                .header("content-type", "application/json");
+            if authenticated {
+                request = request.header("authorization", format!("Bearer {token}"));
+            }
+            let response = app
+                .clone()
+                .oneshot(request.body(Body::from("{\"quantity\":1}")).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                if authenticated {
+                    StatusCode::FORBIDDEN
+                } else {
+                    StatusCode::UNAUTHORIZED
+                }
+            );
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires TEST_DATABASE_URL"]
 async fn tenant_isolation_for_every_identifier_and_database_policy() {
     let f = fixture().await;
     f.admin

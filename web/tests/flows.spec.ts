@@ -24,6 +24,102 @@ function trialAccess(state = "trial") {
     monthly_subtotal_cents: state === "not_started" ? 0 : 1000,
   };
 }
+
+test("test checkout requires an explicit slot choice and never promises activation", async ({
+  page,
+}) => {
+  await fixture(page, "expired");
+  await page.route("**/api/v1/me", async (route) =>
+    route.fulfill({
+      json: {
+        owner_id: id,
+        csrf: "test-csrf",
+        mcp_url: "https://whatsup.example/mcp",
+        access: {
+          ...trialAccess("expired"),
+          checkout_available: true,
+          billing_test_mode: true,
+          portal_available: true,
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/billing", async (route) =>
+    route.fulfill({
+      json: {
+        ...trialAccess("expired"),
+        checkout_available: true,
+        billing_test_mode: true,
+        portal_available: true,
+      },
+    }),
+  );
+  let checkoutCalls = 0;
+  await page.route("**/api/v1/billing/checkout", async (route) => {
+    checkoutCalls++;
+    expect(route.request().headers()["x-csrf-token"]).toBe("test-csrf");
+    expect(route.request().postDataJSON()).toEqual({ quantity: 2 });
+    await route.fulfill({
+      status: 502,
+      json: { error: "Test provider unavailable" },
+    });
+  });
+  await page.goto("/billing");
+  await expect(
+    page.getByText(/completing checkout does not activate paid access/),
+  ).toBeVisible();
+  expect(checkoutCalls).toBe(0);
+  await page.getByLabel("Account slots").selectOption("2");
+  await page.getByRole("button", { name: "Open test checkout" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Test provider unavailable");
+  await expect(
+    page.getByRole("button", { name: "Open test checkout" }),
+  ).toBeEnabled();
+  expect(checkoutCalls).toBe(1);
+});
+
+test("test billing portal rejects an unexpected redirect and checkout return stays expired", async ({
+  page,
+}) => {
+  await fixture(page, "expired");
+  await page.route("**/api/v1/me", async (route) =>
+    route.fulfill({
+      json: {
+        owner_id: id,
+        csrf: "test-csrf",
+        mcp_url: "https://whatsup.example/mcp",
+        access: {
+          ...trialAccess("expired"),
+          billing_test_mode: true,
+          portal_available: true,
+        },
+      },
+    }),
+  );
+  await page.route("**/api/v1/billing", async (route) =>
+    route.fulfill({
+      json: {
+        ...trialAccess("expired"),
+        billing_test_mode: true,
+        portal_available: true,
+      },
+    }),
+  );
+  await page.route("**/api/v1/billing/portal", async (route) =>
+    route.fulfill({
+      json: { url: "https://attacker.example/", test_mode: true },
+    }),
+  );
+  await page.goto("/billing?checkout=returned");
+  await expect(
+    page.getByRole("heading", { name: "Your trial has ended." }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Open test billing portal" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "The billing provider returned an invalid redirect.",
+  );
+  expect(new URL(page.url()).hostname).toBe("127.0.0.1");
+});
 async function fixture(
   page: import("@playwright/test").Page,
   accessState = "trial",
@@ -124,7 +220,7 @@ test("landing offers a clear link flow and fits mobile", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "Try Whatsup free for 7 days" }),
   ).toHaveAttribute("href", "/auth/login");
-  await page.screenshot({ path: "../docs/landing.png", fullPage: true });
+  await page.screenshot({ path: "test-results/landing.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
     page.getByRole("heading", { name: /Your conversations/ }),
