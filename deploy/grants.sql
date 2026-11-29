@@ -7,3 +7,6 @@ GRANT EXECUTE ON FUNCTION active_account_count() TO whatsup_api,whatsup_worker;
 -- Entitlements are written by verified worker-trigger/admin billing paths only.
 REVOKE INSERT,UPDATE,DELETE ON workspace_access FROM whatsup_api,whatsup_worker;
 GRANT SELECT ON workspace_access TO whatsup_api,whatsup_worker;
+-- Test checkout identifiers have no worker purpose and must survive API retries.
+REVOKE ALL ON billing_workspaces FROM whatsup_worker;
+REVOKE DELETE ON billing_workspaces FROM whatsup_api;

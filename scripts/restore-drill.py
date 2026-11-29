@@ -38,6 +38,14 @@ if __name__ == '__main__':
             services[name] = {'image': IMAGE, 'entrypoint': ['sleep', 'infinity']}
         compose.write_text(json.dumps({'services': services}))
         environment = os.environ | {'COMPOSE_FILE': str(compose), 'COMPOSE_PROJECT_NAME': project}
+        # Reproduce minimal CI/operator hosts where optional ripgrep is absent.
+        # A missing filter must never erase the services to restart after backup.
+        tools_dir = root / 'tools'
+        tools_dir.mkdir()
+        rg_stub = tools_dir / 'rg'
+        rg_stub.write_text('#!/bin/sh\nexit 127\n')
+        rg_stub.chmod(0o700)
+        environment['PATH'] = str(tools_dir) + os.pathsep + os.environ.get('PATH', os.defpath)
         envfile = root / 'backup.env'
         envfile.write_text(f'PROTOCOL_DATA_DIR={root / "protocol"}\nBACKUP_STAGING_DIR={root / "staging"}\nBACKUP_AGE_RECIPIENT={recipient}\n')
         environment['BACKUP_ENV_FILE'] = str(envfile)

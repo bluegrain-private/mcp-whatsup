@@ -8,9 +8,17 @@ async fn main() -> anyhow::Result<()> {
     let store = Store::connect(&config.database_url, &config.encryption_key).await?;
     let bind = config.bind.clone();
     let listener = tokio::net::TcpListener::bind(bind).await?;
-    axum::serve(listener, whatsup::api::router(Service { store, config }))
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    let billing = whatsup::billing::Settings::from_env()?
+        .map(|settings| {
+            whatsup::billing::Billing::new(store.clone(), config.public_url.clone(), settings)
+        })
+        .transpose()?;
+    axum::serve(
+        listener,
+        whatsup::api::router_with_billing(Service { store, config }, billing),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 async fn shutdown() {
